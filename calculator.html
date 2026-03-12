@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CALC — Retro Terminal</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0c0e; --panel: #111418; --border: #1e2830;
+      --green: #39ff84; --green-dim: #1a7a3f; --green-glow: rgba(57,255,132,0.25);
+      --amber: #ffb347; --amber-dim: #7a4f1a; --red: #ff4757;
+      --text: #d4f5e0; --text-dim: #4a6e59;
+      --mono: 'Share Tech Mono', monospace; --vt: 'VT323', monospace;
+    }
+    body {
+      background: var(--bg); min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-family: var(--mono); overflow: hidden; position: relative;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+      pointer-events: none; z-index: 9999;
+    }
+    body::after {
+      content: ''; position: fixed; inset: 0;
+      background: radial-gradient(ellipse 60% 70% at 50% 50%, rgba(57,255,132,0.04) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+    .container { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .header { display: flex; align-items: center; gap: 12px; letter-spacing: 0.2em; color: var(--text-dim); font-size: 11px; text-transform: uppercase; }
+    .header .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: blink 2s ease-in-out infinite; }
+    @keyframes blink { 0%, 90%, 100% { opacity: 1; } 45% { opacity: 0.2; } }
+    .calc { width: 340px; background: var(--panel); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px #000, 0 0 40px rgba(57,255,132,0.07), 0 20px 60px rgba(0,0,0,0.7); }
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; background: #0c0f12; border-bottom: 1px solid var(--border); }
+    .topbar .label { font-size: 10px; color: var(--text-dim); letter-spacing: 0.3em; text-transform: uppercase; }
+    .topbar .leds { display: flex; gap: 6px; }
+    .led { width: 6px; height: 6px; border-radius: 50%; }
+    .led.r { background: #ff4757; box-shadow: 0 0 5px #ff4757; }
+    .led.y { background: #ffd32a; box-shadow: 0 0 5px #ffd32a; }
+    .led.g { background: var(--green); box-shadow: 0 0 5px var(--green); animation: blink 3s 1s ease-in-out infinite; }
+    .display { padding: 20px 18px 14px; background: #080b0d; border-bottom: 1px solid var(--border); }
+    .display-inner { background: #040608; border: 1px solid #141c20; border-radius: 2px; padding: 12px 14px 10px; min-height: 88px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; position: relative; overflow: hidden; }
+    .display-inner::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(57,255,132,0.03) 0%, transparent 100%); pointer-events: none; }
+    .history-line { font-family: var(--mono); font-size: 12px; color: var(--text-dim); text-align: right; min-height: 18px; letter-spacing: 0.05em; }
+    .main-display { font-family: var(--vt); font-size: 46px; color: var(--green); text-align: right; letter-spacing: 0.03em; line-height: 1; text-shadow: 0 0 12px var(--green-glow), 0 0 30px rgba(57,255,132,0.15); word-break: break-all; min-height: 46px; }
+    .main-display.error { color: var(--red); text-shadow: 0 0 12px rgba(255,71,87,0.4); font-size: 28px; }
+    .main-display.shrink { font-size: 30px; }
+    .main-display.tiny { font-size: 22px; }
+    .cursor { display: inline-block; width: 3px; height: 38px; background: var(--green); margin-left: 3px; vertical-align: bottom; animation: cursor-blink 1s step-end infinite; }
+    @keyframes cursor-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+    .buttons { padding: 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .btn { position: relative; border: none; border-radius: 3px; cursor: pointer; font-family: var(--mono); font-size: 15px; font-weight: normal; letter-spacing: 0.05em; padding: 0; height: 54px; display: flex; align-items: center; justify-content: center; transition: transform 0.07s, box-shadow 0.07s, background 0.07s; user-select: none; outline: none; }
+    .btn.num { background: #151b20; color: var(--text); border: 1px solid #1e2830; box-shadow: 0 3px 0 #0a0e11, inset 0 1px 0 rgba(255,255,255,0.03); }
+    .btn.num:hover { background: #1c252c; border-color: var(--green-dim); }
+    .btn.num:active { background: #111519; transform: translateY(2px); box-shadow: 0 1px 0 #0a0e11; }
+    .btn.op { background: #111c16; color: var(--green); border: 1px solid var(--green-dim); box-shadow: 0 3px 0 #071209, 0 0 8px rgba(57,255,132,0.06), inset 0 1px 0 rgba(57,255,132,0.04); }
+    .btn.op:hover { background: #162b1e; box-shadow: 0 3px 0 #071209, 0 0 14px rgba(57,255,132,0.15); }
+    .btn.op:active { transform: translateY(2px); box-shadow: 0 1px 0 #071209; }
+    .btn.spec { background: #1a1210; color: var(--red); border: 1px solid #3a1a18; box-shadow: 0 3px 0 #0d0806, inset 0 1px 0 rgba(255,71,87,0.04); }
+    .btn.spec:hover { background: #241614; border-color: var(--red); }
+    .btn.spec:active { transform: translateY(2px); box-shadow: 0 1px 0 #0d0806; }
+    .btn.eq { background: var(--green-dim); color: #e8ffe8; border: 1px solid var(--green); box-shadow: 0 3px 0 #071209, 0 0 16px rgba(57,255,132,0.2), inset 0 1px 0 rgba(57,255,132,0.15); font-size: 20px; }
+    .btn.eq:hover { background: #217a3f; box-shadow: 0 3px 0 #071209, 0 0 25px rgba(57,255,132,0.35); }
+    .btn.eq:active { transform: translateY(2px); box-shadow: 0 1px 0 #071209; background: #1a6030; }
+    .btn.wide { grid-column: span 2; }
+    .btn.mod { background: #1a1510; color: var(--amber); border: 1px solid var(--amber-dim); box-shadow: 0 3px 0 #0d0a06, inset 0 1px 0 rgba(255,179,71,0.04); }
+    .btn.mod:hover { background: #241c12; border-color: var(--amber); }
+    .btn.mod:active { transform: translateY(2px); box-shadow: 0 1px 0 #0d0a06; }
+    .btn.flash { animation: press-flash 0.12s ease-out; }
+    @keyframes press-flash { 0% { filter: brightness(2); } 100% { filter: brightness(1); } }
+    .footer { padding: 10px 18px 14px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .footer .model { font-size: 9px; color: var(--text-dim); letter-spacing: 0.25em; text-transform: uppercase; }
+    .footer .status { font-size: 9px; color: var(--green-dim); letter-spacing: 0.2em; }
+    @keyframes glitch { 0% { transform: translateX(0); } 20% { transform: translateX(-2px); } 40% { transform: translateX(2px); } 60% { transform: translateX(-1px); } 100% { transform: translateX(0); } }
+    .glitch { animation: glitch 0.15s steps(2) 1; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="dot"></div>
+    <span>TERMINAL CALC — V2.4</span>
+    <div class="dot" style="animation-delay:1s"></div>
+  </div>
+  <div class="calc">
+    <div class="topbar">
+      <span class="label">SYS/CALC</span>
+      <div class="leds">
+        <div class="led r"></div>
+        <div class="led y"></div>
+        <div class="led g"></div>
+      </div>
+    </div>
+    <div class="display">
+      <div class="display-inner">
+        <div class="history-line" id="history">&nbsp;</div>
+        <div class="main-display" id="mainDisplay">0<span class="cursor"></span></div>
+      </div>
+    </div>
+    <div class="buttons">
+      <button class="btn spec" data-action="clear">CLR</button>
+      <button class="btn spec" data-action="sign">+/−</button>
+      <button class="btn mod" data-action="percent">%</button>
+      <button class="btn op" data-action="op" data-op="÷">÷</button>
+      <button class="btn num" data-action="num" data-val="7">7</button>
+      <button class="btn num" data-action="num" data-val="8">8</button>
+      <button class="btn num" data-action="num" data-val="9">9</button>
+      <button class="btn op" data-action="op" data-op="×">×</button>
+      <button class="btn num" data-action="num" data-val="4">4</button>
+      <button class="btn num" data-action="num" data-val="5">5</button>
+      <button class="btn num" data-action="num" data-val="6">6</button>
+      <button class="btn op" data-action="op" data-op="−">−</button>
+      <button class="btn num" data-action="num" data-val="1">1</button>
+      <button class="btn num" data-action="num" data-val="2">2</button>
+      <button class="btn num" data-action="num" data-val="3">3</button>
+      <button class="btn op" data-action="op" data-op="+">+</button>
+      <button class="btn num wide" data-action="num" data-val="0">0</button>
+      <button class="btn mod" data-action="dot">.</button>
+      <button class="btn eq" data-action="equals">=</button>
+    </div>
+    <div class="footer">
+      <span class="model">MODEL-88C</span>
+      <span class="status" id="statusText">READY</span>
+    </div>
+  </div>
+</div>
+<script>
+  let current = '0', previous = '', operator = null, justCalculated = false, shouldReset = false;
+  const mainDisplay = document.getElementById('mainDisplay');
+  const history = document.getElementById('history');
+  const statusText = document.getElementById('statusText');
+
+  function render(glitch = false) {
+    const cursor = '<span class="cursor"></span>';
+    let display = current;
+    if (!isNaN(display) && !display.includes('e')) {
+      const parts = display.split('.');
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      display = parts.join('.');
+    }
+    mainDisplay.innerHTML = display + cursor;
+    mainDisplay.classList.remove('shrink', 'tiny', 'error');
+    const len = display.replace(/,/g, '').length;
+    if (len > 14) mainDisplay.classList.add('tiny');
+    else if (len > 9) mainDisplay.classList.add('shrink');
+    if (glitch) { mainDisplay.classList.add('glitch'); setTimeout(() => mainDisplay.classList.remove('glitch'), 200); }
+  }
+
+  function setStatus(text, color) { statusText.textContent = text; statusText.style.color = color || ''; }
+
+  function inputNumber(val) {
+    if (justCalculated || shouldReset) { current = val; justCalculated = false; shouldReset = false; }
+    else { if (current === '0' && val !== '.') current = val; else if (current.length < 15) current += val; }
+    setStatus('INPUT'); render();
+  }
+
+  function inputDot() {
+    if (justCalculated || shouldReset) { current = '0.'; justCalculated = false; shouldReset = false; }
+    else if (!current.includes('.')) current += '.';
+    render();
+  }
+
+  function inputOperator(op) {
+    if (operator && !shouldReset) calculate(false);
+    previous = current; operator = op; shouldReset = true; justCalculated = false;
+    history.textContent = previous + ' ' + op;
+    setStatus('OP: ' + op); render();
+  }
+
+  function calculate(showGlitch = true) {
+    if (!operator || shouldReset) return;
+    const a = parseFloat(previous), b = parseFloat(current);
+    let result;
+    // stray check removed; operator is handled in switch below
+    switch (operator) {
+      case '+': result = a + b; break;
+      case '−': result = a - b; break;
+      case '×': result = a * b; break;
+      case '÷':
+        if (b === 0) {
+          current = 'ERR:DIV/0'; mainDisplay.classList.add('error');
+          history.textContent = previous + ' ÷ 0'; setStatus('ERROR', 'var(--red)');
+          operator = null; justCalculated = true; render(); return;
+        }
+        result = a / b; break;
+    }
+    history.textContent = previous + ' ' + operator + ' ' + b + ' =';
+    current = Number.isFinite(result) ? parseFloat(result.toPrecision(12)).toString() : 'OVERFLOW';
+    operator = null; justCalculated = true; shouldReset = false;
+    setStatus('OK', 'var(--green)'); render(showGlitch);
+    setTimeout(() => setStatus('READY'), 1200);
+  }
+
+  function clear() { current = '0'; previous = ''; operator = null; justCalculated = false; shouldReset = false; history.textContent = '\u00a0'; setStatus('READY'); render(); }
+  function toggleSign() { if (current !== '0') { current = current.startsWith('-') ? current.slice(1) : '-' + current; render(); } }
+  function percent() { current = (parseFloat(current) / 100).toString(); render(); }
+
+  document.querySelectorAll('.btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.action;
+      btn.classList.remove('flash'); void btn.offsetWidth; btn.classList.add('flash');
+      if (action === 'num') inputNumber(btn.dataset.val);
+      if (action === 'dot') inputDot();
+      if (action === 'op') inputOperator(btn.dataset.op);
+      if (action === 'equals') calculate();
+      if (action === 'clear') clear();
+      if (action === 'sign') toggleSign();
+      if (action === 'percent') percent();
+    });
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key >= '0' && e.key <= '9') inputNumber(e.key);
+    else if (e.key === '.') inputDot();
+    else if (e.key === '+') inputOperator('+');
+    else if (e.key === '-') inputOperator('−');
+    else if (e.key === '*') inputOperator('×');
+    else if (e.key === '/') { e.preventDefault(); inputOperator('÷'); }
+    else if (e.key === 'Enter' || e.key === '=') calculate();
+    else if (e.key === 'Escape') clear();
+    else if (e.key === 'Backspace') { current = current.length > 1 ? current.slice(0, -1) : '0'; render(); }
+  });
+
+  render();
+</script>
+</body>
+</html>
